@@ -1,0 +1,9 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(specify init:*)"
+    ],
+    "deny": [],
+    "ask": []
+  }
+}
