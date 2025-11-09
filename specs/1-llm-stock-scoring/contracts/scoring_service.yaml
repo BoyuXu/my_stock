@@ -1,0 +1,213 @@
+# Scoring Service Interface Contract
+# Defines the main service for scoring stocks using LLM providers
+
+interface: ScoringService
+version: 1.0.0
+description: |
+  Core service that orchestrates stock scoring. Handles prompt building,
+  LLM invocation, response parsing, and result aggregation.
+
+methods:
+  - name: score_single_stock
+    description: Score a single stock with one or more LLM models
+    async: true
+    parameters:
+      - name: ticker
+        type: string
+        required: true
+        description: Stock ticker symbol
+        constraints:
+          pattern: "^[A-Z0-9]{1,10}$"
+      - name: models
+        type: List[string]
+        required: false
+        default: ["gpt", "gemini", "qwen"]
+        description: Which LLM models to use
+        constraints:
+          allowed_values: ["gpt", "gemini", "qwen"]
+          min_items: 1
+          max_items: 3
+      - name: knowledge_doc_ids
+        type: List[UUID]
+        required: false
+        default: []
+        description: Which knowledge documents to include in prompt
+      - name: perfect_case_ids
+        type: List[UUID]
+        required: false
+        default: []
+        description: Which perfect case examples to include
+      - name: stock_data_days
+        type: integer
+        required: false
+        default: 30
+        description: Days of historical stock data to fetch
+        constraints:
+          min: 1
+          max: 365
+    returns:
+      type: List[ScoreResult]
+      description: One ScoreResult per model, sorted by score descending
+    raises:
+      - TickerNotFoundError: Ticker doesn't exist in MySQL database
+      - NoKnowledgeDocsError: No knowledge documents available
+      - AllModelsFailedError: All LLM providers returned errors
+
+  - name: score_batch
+    description: Score multiple stocks in parallel
+    async: true
+    parameters:
+      - name: tickers
+        type: List[string]
+        required: true
+        description: Stock ticker symbols
+        constraints:
+          min_items: 1
+          max_items: 100
+      - name: models
+        type: List[string]
+        required: false
+        default: ["gpt", "gemini", "qwen"]
+        description: Which LLM models to use
+      - name: knowledge_doc_ids
+        type: List[UUID]
+        required: false
+        default: []
+        description: Knowledge documents (shared across all tickers)
+      - name: perfect_case_ids
+        type: List[UUID]
+        required: false
+        default: []
+        description: Perfect case examples (shared across all tickers)
+      - name: parallel_requests
+        type: integer
+        required: false
+        default: 5
+        description: Max concurrent LLM API calls
+        constraints:
+          min: 1
+          max: 20
+    returns:
+      type: Dict[string, List[ScoreResult]]
+      description: |
+        Map of ticker -> list of ScoreResults.
+        Failed tickers have empty list with error logged.
+    raises:
+      - NoKnowledgeDocsError: No knowledge documents available
+
+  - name: compare_models
+    description: Score same stock with all models and format comparison
+    async: true
+    parameters:
+      - name: ticker
+        type: string
+        required: true
+        description: Stock ticker symbol
+      - name: knowledge_doc_ids
+        type: List[UUID]
+        required: false
+        default: []
+      - name: perfect_case_ids
+        type: List[UUID]
+        required: false
+        default: []
+    returns:
+      type: ModelComparisonResult
+      description: |
+        Contains:
+        - ticker: string
+        - results: List[ScoreResult]
+        - score_variance: float (std dev across models)
+        - consensus_score: float (average)
+        - agreement_level: string ("high", "medium", "low")
+
+  - name: build_scoring_prompt
+    description: Construct LLM prompt from knowledge docs, examples, stock data
+    async: false
+    parameters:
+      - name: ticker
+        type: string
+        required: true
+      - name: knowledge_docs
+        type: List[KnowledgeDocument]
+        required: true
+      - name: perfect_cases
+        type: List[PerfectCaseExample]
+        required: false
+        default: []
+      - name: stock_data
+        type: List[StockData]
+        required: true
+        description: Recent daily stock data from MySQL
+      - name: max_tokens
+        type: integer
+        required: false
+        default: 8000
+        description: Token budget for prompt (truncate docs if needed)
+    returns:
+      type: string
+      description: Complete prompt ready for LLM
+      format: See research.md section 2 for template structure
+
+  - name: parse_llm_response
+    description: Extract structured data from raw LLM text response
+    async: false
+    parameters:
+      - name: raw_response
+        type: string
+        required: true
+        description: Raw text from LLM
+      - name: ticker
+        type: string
+        required: true
+        description: Stock ticker (for context)
+      - name: model_used
+        type: string
+        required: true
+        description: Which LLM generated this
+    returns:
+      type: ScoreResult
+      description: Parsed and validated score result
+    raises:
+      - ParseError: Response doesn't match expected format
+      - ValidationError: Score out of range or missing fields
+
+dependencies:
+  - LLMProvider: For invoking LLM models
+  - DataAccessService: For fetching knowledge docs and stock data
+  - PromptBuilder: Helper for constructing prompts (can be internal)
+  - ResultParser: Helper for parsing responses (can be internal)
+
+example_usage: |
+  from src.scoring.scorer import ScoringService
+  from src.llm_providers.openai_provider import OpenAIProvider
+
+  # Initialize
+  providers = {
+      "gpt": OpenAIProvider(config),
+      "gemini": GeminiProvider(config),
+      "qwen": QwenProvider(config)
+  }
+  service = ScoringService(
+      llm_providers=providers,
+      data_service=data_service
+  )
+
+  # Score single stock
+  results = await service.score_single_stock(
+      ticker="AAPL",
+      models=["gpt", "gemini"],
+      knowledge_doc_ids=[doc1.id, doc2.id]
+  )
+
+  for result in results:
+      print(f"{result.model_used}: {result.score}/100")
+      print(f"Reasoning: {result.reasoning}")
+
+  # Compare models
+  comparison = await service.compare_models(
+      ticker="AAPL",
+      knowledge_doc_ids=[doc1.id]
+  )
+  print(f"Consensus: {comparison.consensus_score}/100")
+  print(f"Agreement: {comparison.agreement_level}")

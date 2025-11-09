@@ -1,7 +1,15 @@
 {
   "permissions": {
     "allow": [
-      "Bash(specify init:*)"
+      "Bash(specify init:*)",
+      "Bash(mkdir:*)",
+      "Bash(.specify/scripts/bash/check-prerequisites.sh:*)",
+      "Bash(uv sync)",
+      "Bash(.venv/bin/python:*)",
+      "Bash(.venv/bin/ruff check src/)",
+      "Bash(uv sync:*)",
+      "Bash(.venv/bin/ruff check src/ --fix)",
+      "Bash(.venv/bin/ruff format src/)"
     ],
     "deny": [],
     "ask": []

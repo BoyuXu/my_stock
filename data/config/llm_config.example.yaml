@@ -1,0 +1,94 @@
+# LLM Provider Configuration Template
+# Copy this file to llm_config.yaml and update with your settings
+
+# ========================================
+# Hybrid Mode Configuration
+# ========================================
+# Stage 1: Local model scores ALL stocks (fast, uses internal knowledge + RAG)
+# Stage 2: Online models refine TOP N only (market insights)
+
+local_model:
+  # Local LLM via Ollama (for Stage 1: Initial Scoring)
+  provider: ollama
+  base_url: http://localhost:11434/v1
+  model: qwen2.5:latest  # Options: qwen2.5, llama3.1, deepseek-r1, mistral
+  temperature: 0.7
+  max_tokens: 2000
+  timeout_seconds: 60
+  enabled: true
+  # Install Ollama: https://ollama.com/download
+  # Run: ollama pull qwen2.5
+
+online_models:
+  # Online LLMs (for Stage 2: Top N Refinement)
+  openai:
+    # OpenAI GPT Configuration
+    provider: openai
+    model: gpt-4-turbo
+    temperature: 0.3  # Lower temp for online models (more focused)
+    max_tokens: 2000
+    timeout_seconds: 30
+    enabled: false  # Optional, can be disabled if not needed
+    # Set your API key in .env: OPENAI_API_KEY=your_key_here
+
+  deepseek:
+    # DeepSeek Configuration
+    # DeepSeek provides cost-effective, high-quality Chinese language support
+    provider: deepseek
+    model: deepseek-chat
+    temperature: 0.3
+    max_tokens: 2000
+    timeout_seconds: 30
+    enabled: true
+    # Set your API key in .env: DEEPSEEK_API_KEY=your_key_here
+
+  qwen:
+    # Alibaba Qwen (通义千问) Configuration
+    # Excellent for Chinese financial analysis
+    provider: qwen
+    model: qwen-plus
+    temperature: 0.3
+    max_tokens: 2000
+    timeout_seconds: 30
+    enabled: true
+    # Set your API key in .env: QWEN_API_KEY=your_key_here
+
+# Hybrid Mode Settings
+hybrid:
+  # Stage 1: Local Model Scoring
+  stage1:
+    use_rag: true          # Enable RAG for internal knowledge
+    use_ml_features: true  # Include ML feature scoring
+    ml_weight: 0.5         # Weight: 50% LLM + 50% ML for local score
+    top_n: 20              # Select top N for Stage 2 refinement
+
+  # Stage 2: Online Model Refinement
+  stage2:
+    enabled: true
+    # Final score calculation
+    local_weight: 0.7      # 70% local score (internal knowledge + tech)
+    online_weight: 0.3     # 30% online score (market insights)
+
+  # RAG Settings
+  rag:
+    top_k: 3               # Retrieve top 3 relevant documents
+    min_similarity: 0.5    # Minimum similarity threshold
+
+# Traditional Ensemble Settings (for non-hybrid mode)
+ensemble:
+  # Weights for different scoring components
+  weights:
+    llm_models: 0.4      # Combined weight for all LLM models
+    ml_features: 0.4     # Machine learning feature-based scoring
+    pattern_similarity: 0.2  # Pattern similarity to perfect cases
+
+  # Model agreement thresholds
+  agreement:
+    high_threshold: 5.0    # Std dev < 5 = high agreement
+    medium_threshold: 15.0 # Std dev < 15 = medium agreement
+
+# Global Settings
+retry_attempts: 3
+retry_backoff_multiplier: 2
+retry_initial_wait_seconds: 2
+retry_max_wait_seconds: 10

@@ -1,0 +1,46 @@
+B1:
+DIF := EMA(C,12) - EMA(C,26);
+MV := FINANCE(1)/100000000;
+BBI := (MA(C,3) + MA(C,6) + MA(C,12) + MA(C,24))/4;
+BBI_UP := COUNT(BBI > REF(BBI,1), 10) > 5;
+
+RSV := (CLOSE - LLV(LOW,9)) / (HHV(HIGH,9) - LLV(LOW,9)) * 100;
+K := SMA(RSV,9,1);
+D := SMA(K,3,1);
+J := 3*K - 2*D;
+
+振幅 := (HIGH - LOW) / REF(CLOSE,1) * 100;
+涨幅 := ABS((CLOSE - REF(CLOSE,1)) / REF(CLOSE,1)) * 100;
+
+ISETF := CODELIKE('15') OR CODELIKE('16') OR CODELIKE('51');
+
+PE := DYNAINFO(40);
+PE_HIGH := 60;
+
+选股条件: KDJ.J < 13 AND 振幅 <= 7 AND 涨幅 <= 3  AND NOT(ISETF) AND MV > 10;
+
+B2:
+N := 10;            {“后一周”按 5 个交易日计，可改}
+B1 := KDJ.J <= 13;
+{—— 条件 ——}
+COND_WITHIN := BARSLAST(B1) >= 0 AND BARSLAST(B1) <= N;   {B1之后N日内（不含当日）}
+{COND_RISE := (C / O - 1) > 0.04;}                    {当天涨幅 > 4%}
+COND_RISE := (C / REF(C,1) - 1) > 0.04;
+COND_VOL    := VOL > REF(VOL,1);                          {比前一交易日放量}
+COND_JCAP   := KDJ.J <= 55;                                    {J < 55}
+{—— B2 信号 ——}
+B2 := COND_WITHIN AND COND_RISE AND COND_VOL AND COND_JCAP;
+B2;
+
+黄线和白线：
+MA1 = 14, MA2 = 28, MA3 = 57, MA4 = 114
+知行短期趋势线:EMA(EMA(C,10),10),COLORFFFFFF,LINETHICK1;
+MA1:=MA(CLOSE,60);
+MA2:=EMA(CLOSE,13);
+
+Z1:=STRCAT(HYBLOCK,' ');
+Z2:=STRCAT(Z1,DYBLOCK);
+Z3:=STRCAT(Z2,' ');
+DRAWTEXT_FIX(ISLASTBAR,0,0,0,STRCAT(Z3,GNBLOCK)),COLOR00C0C0;
+
+知行多空线:(MA(CLOSE,M1)+MA(CLOSE,M2)+MA(CLOSE,M3)+MA(CLOSE,M4))/4;

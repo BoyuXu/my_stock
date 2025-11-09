@@ -1,0 +1,26 @@
+# MySQL Database Configuration Template
+# Copy this file to db_config.yaml and update with your settings
+
+database:
+  # MySQL Connection Settings
+  host: localhost
+  port: 3306
+  database: stock_data
+  username: readonly_user
+  password: ${DB_PASSWORD}  # Set in .env file for security
+
+  # Connection Pool Settings
+  pool_size: 5
+  max_overflow: 10
+  pool_pre_ping: true  # Verify connections before use
+  connect_timeout: 10
+
+  # Query Settings
+  echo: false  # Set to true for SQL query logging
+
+  # Table Configuration (adjust based on your MySQL schema)
+  stock_data_table: stock_daily_data
+
+# Data Retrieval Settings
+default_days: 30  # Default number of days to fetch
+max_days: 365     # Maximum allowed days
